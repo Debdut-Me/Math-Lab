@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Universal 3D Math & Physics Lab</title>
+    
+    <!-- Math.js Library (The Math Brain) -->
+    <script src="https://unpkg.com/mathjs/lib/browser/math.js"></script>
+    
+    <!-- Three.js Library (The 3D Graphics Engine) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --panel-bg: #1e293b;
+            --text-color: #f8fafc;
+            --primary: #38bdf8;
+            --secondary: #a78bfa;
+            --accent: #f472b6;
+            --danger: #ef4444;
+            --success: #22c55e;
+        }
+
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 { margin-top: 0; color: var(--primary); text-align: center; margin-bottom: 5px; }
+        p.subtitle { color: #94a3b8; text-align: center; margin-top: 0; margin-bottom: 20px; font-size: 14px;}
+
+        .lab-container {
+            width: 100%;
+            max-width: 1100px;
+            background: var(--panel-bg);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+            box-sizing: border-box;
+        }
+
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 15px;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        select {
+            background: #0f172a;
+            color: var(--primary);
+            border: 1px solid #334155;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            outline: none;
+            flex-grow: 1;
+        }
+
+        /* 3D Simulation Area */
+        .simulation-panel {
+            width: 100%;
+            height: 500px;
+            background: #000;
+            border-radius: 12px;
+            border: 2px solid #334155;
+            position: relative;
+            overflow: hidden;
+            margin-bottom: 20px;
+            cursor: grab;
+        }
+        .simulation-panel:active { cursor: grabbing; }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .info-overlay {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            background: rgba(15, 23, 42, 0.85);
+            padding: 10px;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 13px;
+            border: 1px solid #334155;
+            pointer-events: none;
+            color: #e2e8f0;
+            z-index: 10;
+            line-height: 1.4;
+        }
+        
+        .camera-hint {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            background: rgba(56, 189, 248, 0.2);
+            color: var(--primary);
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            pointer-events: none;
+            border: 1px solid rgba(56, 189, 248, 0.4);
+        }
+
+        /* Input & Keyboard */
+        .input-section { display: flex; gap: 10px; margin-bottom: 20px; }
+        
+        #math-input {
+            flex-grow: 1;
+            padding: 15px;
+            font-size: 22px;
+            background: #0f172a;
+            border: 2px solid var(--secondary);
+            color: #fff;
+            border-radius: 8px;
+            font-family: monospace;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+        #math-input:focus { border-color: var(--primary); }
+
+        .virtual-keyboard {
+            display: none; 
+            background: #0f172a;
+            padding: 15px;
+            border-radius: 12px;
+            border: 1px solid #334155;
+            margin-bottom: 20px;
+            animation: fadeIn 0.3s ease-out;
+        }
+        .virtual-keyboard.active { display: block; }
+        .keyboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(45px, 1fr)); gap: 8px; margin-bottom: 8px; }
+        .key { padding: 12px 5px; font-size: 18px; font-weight: bold; background: #1e293b; border: 1px solid #334155; color: #cbd5e1; border-radius: 6px; cursor: pointer; transition: 0.2s; text-align: center; }
+        .key:hover { background: var(--secondary); color: white; border-color: var(--secondary); }
+        .key:active { transform: scale(0.95); }
+        .key.var { background: rgba(56, 189, 248, 0.2); color: var(--primary); }
+        .key.func { background: rgba(167, 139, 250, 0.2); color: var(--secondary); }
+        .key.action { background: rgba(244, 114, 182, 0.2); color: var(--accent); }
+        .key.switch-btn { background: var(--secondary); color: #000; font-size: 14px; padding: 12px 2px; }
+        .keyboard-controls { display: flex; gap: 10px; }
+        .key.clear { background: rgba(239, 68, 68, 0.2); color: var(--danger); flex: 1; }
+        .key.enter { background: var(--primary); color: #000; flex: 2; font-size: 18px;}
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .main-controls { display: flex; justify-content: center; gap: 15px; }
+        button.btn { padding: 12px 30px; font-size: 16px; cursor: pointer; border: none; border-radius: 8px; font-weight: bold; background: var(--success); color: #000; transition: opacity 0.2s; }
+        button.btn.pause { background: #facc15; }
+        button.btn:hover { opacity: 0.8; }
+    </style>
+</head>
+<body>
+
+    <div class="lab-container">
+        <h1>Universal 3D Math Lab</h1>
+        <p class="subtitle">Mouse se 3D space ko ghumayein aur zoom karein. Naye z variable ka use karke 3D waves banayein!</p>
+        
+        <!-- Controls & Presets -->
+        <div class="top-bar">
+            <select id="demo-select">
+                <optgroup label="✨ Epic 3D & Complex Simulations">
+                    <option value="e^(i * t)">Demo 1: The 3D Euler Spiral (e^it)</option>
+                    <option value="sin(sqrt(x^2 + z^2) - t*3)">Demo 2: 3D Water Ripple Surface</option>
+                    <option value="sin(x - t) * cos(z - t)">Demo 3: 3D Standing Wave Grids</option>
+                    <option value="e^(i*t) + e^(i*3*t)/3">Demo 4: Complex Fourier Path</option>
+                </optgroup>
+                <optgroup label="Basic 2D/3D Math">
+                    <option value="cos(θ) + i * sin(θ)">Demo 1.1: Euler Expanded (cos+i*sin)</option>
+                    <option value="sin(x - t * 2) * 3">Traveling Wave (2D Line)</option>
+                    <option value="(x^2 - z^2) / 10">Saddle Point (Hyperbolic Paraboloid)</option>
+                    <option value="(4 / sqrt(t + 0.5)) * exp(-(x^2 + z^2) / (t + 0.5))">3D Heat/Diffusion Equation</option>
+                </optgroup>
+                <optgroup label="🧮 Numerical Methods (Algorithms)">
+                    <option value="num:lagrange">Lagrangian Interpolation (Curve Fitting)</option>
+                    <option value="num:newton">Newton-Raphson Method (Root Finding)</option>
+                    <option value="num:simpson">Simpson's 1/3 Rule (Integration Area)</option>
+                    <option value="num:rk4">Runge-Kutta 4 (RK4) - Lorenz Attractor</option>
+                </optgroup>
+                <optgroup label="⚛️ Physics & Particles">
+                    <option value="num:particle">Elementary Particle (Pair Production)</option>
+                    <option value="num:orbitals">Quantum Orbitals (s, p, d Filling)</option>
+                </optgroup>
+            </select>
+        </div>
+
+        <!-- 3D Simulation Panel -->
+        <div class="simulation-panel" id="canvas-container">
+            <div class="info-overlay" id="info">Loading 3D Engine...</div>
+            <div class="camera-hint">🖱️ Left Click: Rotate | Scroll: Zoom | Right Click: Pan</div>
+            <canvas id="simCanvas"></canvas>
+        </div>
+
+        <!-- Equation Input -->
+        <div class="input-section">
+            <input type="text" id="math-input" placeholder="Apni equation yahan type karein..." value="e^(i * t)">
+        </div>
+
+        <!-- Special Math Keyboard -->
+        <div class="virtual-keyboard" id="keyboard">
+            <div class="keyboard-grid" id="kb-main-math">
+                <button class="key var">x</button>
+                <button class="key var">y</button>
+                <button class="key var">z</button>
+                <button class="key var">t</button>
+                <button class="key var">i</button>
+                <button class="key var">e</button>
+                <button class="key func">sin(</button>
+                <button class="key func">cos(</button>
+                <button class="key action switch-btn" id="btn-to-greek">αβγ ➡️</button>
+            </div>
+            <div class="keyboard-grid" id="kb-greek-math" style="display: none;">
+                <button class="key var">θ</button>
+                <button class="key var">ω</button>
+                <button class="key var">λ</button>
+                <button class="key var">pi</button>
+                <button class="key func">tan(</button>
+                <button class="key func">log(</button>
+                <button class="key func">exp(</button>
+                <button class="key func">sqrt(</button>
+                <button class="key action switch-btn" id="btn-to-main">⬅️ abc</button>
+            </div>
+            <div class="keyboard-grid">
+                <button class="key">7</button><button class="key">8</button><button class="key">9</button>
+                <button class="key action">+</button><button class="key action">-</button>
+                <button class="key">(</button><button class="key">)</button>
+            </div>
+            <div class="keyboard-grid">
+                <button class="key">4</button><button class="key">5</button><button class="key">6</button>
+                <button class="key action">*</button><button class="key action">/</button>
+                <button class="key action">^</button><button class="key">.</button>
+            </div>
+            <div class="keyboard-grid">
+                <button class="key">1</button><button class="key">2</button><button class="key">3</button>
+                <button class="key">0</button>
+            </div>
+            <div class="keyboard-controls">
+                <button class="key clear" id="key-clear">Clear</button>
+                <button class="key enter" id="key-enter">🚀 Simulate 3D</button>
+            </div>
+        </div>
+
+        <div class="main-controls">
+            <button class="btn pause" id="play-pause-btn" onclick="togglePause()">Rokein (Pause)</button>
+            <button class="btn" style="background:var(--secondary);" onclick="resetTime()">Reset Time & Camera</button>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 3D ENGINE SETUP (Three.js)
+        // ==========================================
+        const canvas = document.getElementById('simCanvas');
+        const container = document.getElementById('canvas-container');
+        
+        // Scene, Camera, Renderer
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color('#020617'); // Dark background
+        
+        const camera = new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 0.1, 1000);
+        camera.position.set(10, 10, 15); // Initial Isometric View
+        
+        const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+
+        // OrbitControls (Mouse Interaction)
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+
+        // Helpers (Grid and Axes)
+        const gridHelper = new THREE.GridHelper(20, 20, 0x475569, 0x1e293b);
+        scene.add(gridHelper);
+        
+        // Custom thick Axes (Red=X, Green=Y, Blue=Z)
+        const axesHelper = new THREE.AxesHelper(12);
+        scene.add(axesHelper);
+
+        window.addEventListener('resize', () => {
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        });
+
+        // ==========================================
+        // 3D GEOMETRY & MATERIALS SETUP
+        // ==========================================
+        
+        // Mode 1: 3D Surface Mesh (for real numbers f(x,z))
+        const surfaceSize = 20;
+        const resolution = 60; // Smoothness of the wave
+        const surfaceGeom = new THREE.PlaneGeometry(surfaceSize, surfaceSize, resolution, resolution);
+        surfaceGeom.rotateX(-Math.PI / 2); // Lay flat on XZ plane
+        
+        // NormalMaterial gives beautiful rainbow colors based on curves!
+        const surfaceMat = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide, wireframe: false });
+        const surfaceMesh = new THREE.Mesh(surfaceGeom, surfaceMat);
+        
+        // Add a wireframe overlay for better 3D depth perception
+        const wireframeMat = new THREE.MeshBasicMaterial({ color: 0x000000, wireframe: true, transparent: true, opacity: 0.1 });
+        const wireframeMesh = new THREE.Mesh(surfaceGeom, wireframeMat);
+        surfaceMesh.add(wireframeMesh);
+        scene.add(surfaceMesh);
+
+        // Mode 2: Complex Number Objects (Spiral, Vectors, Projections)
+        const maxTrailPoints = 300;
+        
+        // Main 3D Spiral
+        const spiralGeom = new THREE.BufferGeometry();
+        const spiralPositions = new Float32Array(maxTrailPoints * 3);
+        spiralGeom.setAttribute('position', new THREE.BufferAttribute(spiralPositions, 3));
+        const spiralMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, linewidth: 2 });
+        const spiralLine = new THREE.Line(spiralGeom, spiralMat);
+        scene.add(spiralLine);
+
+        // Shadows/Projections for Cosine (Real) and Sine (Imaginary)
+        const cosProjGeom = new THREE.BufferGeometry();
+        cosProjGeom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(maxTrailPoints * 3), 3));
+        const cosProjLine = new THREE.Line(cosProjGeom, new THREE.LineBasicMaterial({ color: 0xef4444 })); // Red (X-axis shadow)
+        scene.add(cosProjLine);
+
+        const sinProjGeom = new THREE.BufferGeometry();
+        sinProjGeom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(maxTrailPoints * 3), 3));
+        const sinProjLine = new THREE.Line(sinProjGeom, new THREE.LineBasicMaterial({ color: 0x22c55e })); // Green (Y-axis shadow)
+        scene.add(sinProjLine);
+
+        // Current Point & Vector Arrow
+        const pointMesh = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 16), new THREE.MeshBasicMaterial({ color: 0xf472b6 }));
+        scene.add(pointMesh);
+
+        // --- Radius Vector & Projection Lines (Origin connection) ---
+        const radiusGeom = new THREE.BufferGeometry();
+        radiusGeom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+        const radiusLine = new THREE.Line(radiusGeom, new THREE.LineBasicMaterial({ color: 0xfacc15, linewidth: 3 }));
+        scene.add(radiusLine);
+
+        const projLinesGeom = new THREE.BufferGeometry();
+        projLinesGeom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3));
+        const projLinesMat = new THREE.LineDashedMaterial({ color: 0x94a3b8, dashSize: 0.3, gapSize: 0.2 });
+        const projLines = new THREE.LineSegments(projLinesGeom, projLinesMat);
+        scene.add(projLines);
+
+        // --- Numerical Methods Group ---
+        const numGroup = new THREE.Group();
+        scene.add(numGroup);
+        let numState = {};
+
+        // History Data Array
+        let complexHistory = [];
+
+        // ==========================================
+        // APPLICATION STATE & MATH LOGIC
+        // ==========================================
+        let time = 0;
+        let isPaused = false;
+        let currentEquation = "e^(i * t)";
+        let compiledMath = null;
+        let errorMessage = "";
+        let currentMode = "surface"; // 'surface', 'complex', or 'numerical'
+
+        const infoDisplay = document.getElementById('info');
+        const inputField = document.getElementById('math-input');
+        const keyboard = document.getElementById('keyboard');
+
+        function updateEquation(eqText) {
+            currentEquation = eqText.toLowerCase();
+            
+            // Check for Numerical Method Trigger
+            if (currentEquation.startsWith("num:")) {
+                currentMode = "numerical";
+                initNumerical(currentEquation.split(":")[1]);
+                return;
+            }
+
+            let parsedEq = currentEquation.replace(/θ/g, 'theta').replace(/ω/g, 'omega').replace(/λ/g, 'lambda');
+            try {
+                compiledMath = math.compile(parsedEq);
+                errorMessage = "";
+                
+                // Determine Mode by doing a test evaluation
+                let testResult = compiledMath.evaluate({ x: 0, y: 0, z: 0, t: 0, theta: 0, omega: 0, lambda: 0, i: math.complex(0, 1) });
+                
+                if (testResult && testResult.re !== undefined && testResult.im !== undefined) {
+                    currentMode = "complex";
+                    complexHistory = []; // Reset trail
+                    numGroup.visible = false;
+                    surfaceMesh.visible = false;
+                    spiralLine.visible = true;
+                    cosProjLine.visible = true;
+                    sinProjLine.visible = true;
+                    pointMesh.visible = true;
+                    radiusLine.visible = true;
+                    projLines.visible = true;
+                } else {
+                    currentMode = "surface";
+                    numGroup.visible = false;
+                    surfaceMesh.visible = true;
+                    spiralLine.visible = false;
+                    cosProjLine.visible = false;
+                    sinProjLine.visible = false;
+                    pointMesh.visible = false;
+                    radiusLine.visible = false;
+                    projLines.visible = false;
+                }
+            } catch (err) {
+                errorMessage = "Ghalat Equation (Invalid Math)";
+                compiledMath = null;
+            }
+        }
+
+        // Initialize with default
+        updateEquation(currentEquation);
+
+        // ==========================================
+        // NUMERICAL METHODS & PARTICLES LOGIC
+        // ==========================================
+        function clearNumerical() {
+            while(numGroup.children.length > 0){
+                let child = numGroup.children[0];
+                if(child.geometry) child.geometry.dispose();
+                if(child.material) child.material.dispose();
+                numGroup.remove(child);
+            }
+        }
+
+        function initNumerical(type) {
+            clearNumerical();
+            surfaceMesh.visible = false; spiralLine.visible = false; cosProjLine.visible = false; sinProjLine.visible = false; pointMesh.visible = false; radiusLine.visible = false; projLines.visible = false;
+            numGroup.visible = true;
+            numState = { type: type, step: 0, timer: 0 };
+            
+            if (type === 'lagrange') {
+                numState.pts = [[-8, -5], [-3, 6], [2, -4], [7, 8]];
+                numState.pts.forEach(p => {
+                    let mesh = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 16), new THREE.MeshBasicMaterial({color: 0xf472b6}));
+                    mesh.position.set(p[0], p[1], 0);
+                    numGroup.add(mesh);
+                });
+                const curveGeom = new THREE.BufferGeometry();
+                const pos = new Float32Array(200 * 3);
+                for(let i=0; i<200; i++) {
+                    let x = -10 + (20 * i / 199);
+                    let y = 0;
+                    for(let j=0; j<numState.pts.length; j++) {
+                        let term = numState.pts[j][1];
+                        for(let k=0; k<numState.pts.length; k++) {
+                            if(j !== k) term = term * (x - numState.pts[k][0]) / (numState.pts[j][0] - numState.pts[k][0]);
+                        }
+                        y += term;
+                    }
+                    pos[i*3] = x; pos[i*3+1] = y; pos[i*3+2] = 0;
+                }
+                curveGeom.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+                numGroup.add(new THREE.Line(curveGeom, new THREE.LineBasicMaterial({color: 0x38bdf8, linewidth: 2})));
+                camera.position.set(0, 0, 25);
+                controls.target.set(0,0,0);
+            } 
+            else if (type === 'newton') {
+                numState.x = 8; 
+                const curveGeom = new THREE.BufferGeometry();
+                const pos = new Float32Array(100 * 3);
+                for(let i=0; i<100; i++) {
+                    let x = -10 + (20 * i / 99);
+                    pos[i*3] = x; pos[i*3+1] = (x*x)/4 - 4; pos[i*3+2] = 0;
+                }
+                curveGeom.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+                numGroup.add(new THREE.Line(curveGeom, new THREE.LineBasicMaterial({color: 0x22c55e})));
+                
+                const axGeom = new THREE.BufferGeometry();
+                axGeom.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-10,0,0, 10,0,0]), 3));
+                numGroup.add(new THREE.Line(axGeom, new THREE.LineBasicMaterial({color: 0x94a3b8})));
+                
+                numState.linesGroup = new THREE.Group();
+                numGroup.add(numState.linesGroup);
+                camera.position.set(0, 0, 20);
+                controls.target.set(0,0,0);
+            }
+            else if (type === 'simpson') {
+                const curveGeom = new THREE.BufferGeometry();
+                const pos = new Float32Array(100 * 3);
+                for(let i=0; i<100; i++) {
+                    let x = -8 + (16 * i / 99);
+                    pos[i*3] = x; pos[i*3+1] = Math.sin(x) + 3; pos[i*3+2] = 0;
+                }
+                curveGeom.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+                numGroup.add(new THREE.Line(curveGeom, new THREE.LineBasicMaterial({color: 0xfacc15})));
+                
+                const axGeom = new THREE.BufferGeometry();
+                axGeom.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-10,0,0, 10,0,0]), 3));
+                numGroup.add(new THREE.Line(axGeom, new THREE.LineBasicMaterial({color: 0x94a3b8})));
+                
+                for(let i=-8; i<8; i+=2) {
+                    let plane = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1), new THREE.MeshBasicMaterial({color: 0x38bdf8, transparent: true, opacity: 0.3, side: THREE.DoubleSide}));
+                    let yMid = Math.sin(i+1)+3;
+                    plane.position.set(i+1, yMid/2, 0);
+                    plane.scale.set(1, yMid, 1);
+                    numGroup.add(plane);
+                    
+                    let lgeom = new THREE.BufferGeometry();
+                    lgeom.setAttribute('position', new THREE.BufferAttribute(new Float32Array([i,0,0, i,Math.sin(i)+3,0]), 3));
+                    numGroup.add(new THREE.Line(lgeom, new THREE.LineBasicMaterial({color: 0x38bdf8})));
+                }
+                camera.position.set(0, 3, 20);
+                controls.target.set(0,0,0);
+            }
+            else if (type === 'rk4') {
+                numState.lx = 0.1; numState.ly = 0; numState.lz = 0;
+                numState.maxPts = 5000;
+                numState.trail = new Float32Array(numState.maxPts * 3);
+                numState.geom = new THREE.BufferGeometry();
+                numState.geom.setAttribute('position', new THREE.BufferAttribute(numState.trail, 3));
+                numState.geom.setDrawRange(0, 0);
+                numState.line = new THREE.Line(numState.geom, new THREE.LineBasicMaterial({color: 0xa78bfa}));
+                numGroup.add(numState.line);
+                
+                numState.particle = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16,16), new THREE.MeshBasicMaterial({color: 0xffffff}));
+                numGroup.add(numState.particle);
+                
+                camera.position.set(0, 10, 70);
+                controls.target.set(0, 25, 0);
+            }
+            else if (type === 'particle') {
+                numState.t = 0;
+                numState.maxPts = 1000;
+                
+                // Meshes for Particles
+                numState.photon = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 16), new THREE.MeshBasicMaterial({color: 0xfacc15}));
+                numState.electron = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 16), new THREE.MeshBasicMaterial({color: 0x38bdf8}));
+                numState.positron = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 16), new THREE.MeshBasicMaterial({color: 0xef4444}));
+                
+                numGroup.add(numState.photon);
+                numGroup.add(numState.electron);
+                numGroup.add(numState.positron);
+                
+                // Trails for the split particles
+                numState.eGeom = new THREE.BufferGeometry();
+                numState.eTrail = new Float32Array(numState.maxPts * 3);
+                numState.eGeom.setAttribute('position', new THREE.BufferAttribute(numState.eTrail, 3));
+                numState.eGeom.setDrawRange(0, 0);
+                numGroup.add(new THREE.Line(numState.eGeom, new THREE.LineBasicMaterial({color: 0x38bdf8})));
+
+                numState.pGeom = new THREE.BufferGeometry();
+                numState.pTrail = new Float32Array(numState.maxPts * 3);
+                numState.pGeom.setAttribute('position', new THREE.BufferAttribute(numState.pTrail, 3));
+                numState.pGeom.setDrawRange(0, 0);
+                numGroup.add(new THREE.Line(numState.pGeom, new THREE.LineBasicMaterial({color: 0xef4444})));
+
+                numState.step = 0;
+                
+                camera.position.set(0, 15, 25);
+                controls.target.set(0, 5, 0);
+            }
+            else if (type === 'orbitals') {
+                numState.t = 0;
+                numState.orbitals = [];
+                numState.electrons = [];
+
+                // Nucleus (Center)
+                let nuc = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 16), new THREE.MeshBasicMaterial({color: 0xffffff}));
+                numGroup.add(nuc);
+
+                // Orbital Definitions based on Aufbau Principle
+                const orbitalDefs = [
+                    { name: '1s', cap: 2, r: 2, color: 0xef4444, draw: (g, r, c) => createS(g, r, c) },
+                    { name: '2s', cap: 2, r: 4, color: 0xfacc15, draw: (g, r, c) => createS(g, r, c) },
+                    { name: '2p', cap: 6, r: 4.5, color: 0x22c55e, draw: (g, r, c) => createP(g, r, c) },
+                    { name: '3s', cap: 2, r: 6.5, color: 0x38bdf8, draw: (g, r, c) => createS(g, r, c) },
+                    { name: '3p', cap: 6, r: 7, color: 0xa78bfa, draw: (g, r, c) => createP(g, r, c) },
+                    { name: '4s', cap: 2, r: 9, color: 0xf472b6, draw: (g, r, c) => createS(g, r, c) },
+                    { name: '3d', cap: 10, r: 8, color: 0xf97316, draw: (g, r, c) => createD(g, r, c) }
+                ];
+
+                // Shape Generators
+                function createS(group, radius, col) {
+                    let m = new THREE.Mesh(new THREE.SphereGeometry(radius, 32, 32), new THREE.MeshBasicMaterial({color: col, transparent: true, opacity: 0.1, wireframe: true}));
+                    group.add(m);
+                    return [m];
+                }
+                function createP(group, radius, col) {
+                    let mat = new THREE.MeshBasicMaterial({color: col, transparent: true, opacity: 0.15});
+                    let geom = new THREE.SphereGeometry(radius/2.2, 16, 16);
+                    let lobes = [];
+                    // Creates 3 pairs of dumbbells along X, Y, Z axes
+                    [[1,0,0], [-1,0,0], [0,1,0], [0,-1,0], [0,0,1], [0,0,-1]].forEach(pos => {
+                        let m = new THREE.Mesh(geom, mat);
+                        m.position.set(pos[0]*radius/1.8, pos[1]*radius/1.8, pos[2]*radius/1.8);
+                        group.add(m); lobes.push(m);
+                    });
+                    return lobes;
+                }
+                function createD(group, radius, col) {
+                    let mat = new THREE.MeshBasicMaterial({color: col, transparent: true, opacity: 0.1});
+                    let geom = new THREE.SphereGeometry(radius/3, 16, 16);
+                    let lobes = [];
+                    // Creates clover shapes in diagonal planes
+                    [[1,1,0], [-1,-1,0], [-1,1,0], [1,-1,0], [0,1,1], [0,-1,-1], [0,-1,1], [0,1,-1]].forEach(pos => {
+                        let m = new THREE.Mesh(geom, mat);
+                        m.position.set(pos[0]*radius/2, pos[1]*radius/2, pos[2]*radius/2);
+                        group.add(m); lobes.push(m);
+                    });
+                    return lobes;
+                }
+
+                numState.orbitalDefs = orbitalDefs;
+                numState.activeOrbitals = [];
+                numState.currentDefIdx = 0;
+                numState.electronsFilledInCurrent = 0;
+                numState.totalElectrons = 0;
+
+                camera.position.set(0, 10, 25);
+                controls.target.set(0,0,0);
+            }
+        }
+
+        function updateNumericalAnimations() {
+            if(numState.type === 'newton') {
+                numState.timer += 0.03;
+                if(numState.timer > 2) { 
+                    numState.timer = 0;
+                    let x = numState.x;
+                    let y = (x*x)/4 - 4;
+                    let dy = x/2;
+                    let nextX = x - (y/dy);
+                    
+                    let stepLine = new THREE.BufferGeometry();
+                    stepLine.setAttribute('position', new THREE.BufferAttribute(new Float32Array([x,0,0, x,y,0, nextX,0,0]), 3));
+                    numState.linesGroup.add(new THREE.Line(stepLine, new THREE.LineBasicMaterial({color: 0xf472b6})));
+                    
+                    let p = new THREE.Mesh(new THREE.SphereGeometry(0.3), new THREE.MeshBasicMaterial({color: 0x38bdf8}));
+                    p.position.set(x, 0, 0);
+                    numState.linesGroup.add(p);
+                    
+                    numState.x = nextX;
+                    numState.step++;
+                    
+                    if(numState.step > 6) { 
+                        while(numState.linesGroup.children.length) numState.linesGroup.remove(numState.linesGroup.children[0]);
+                        numState.x = 8;
+                        numState.step = 0;
+                    }
+                }
+                infoDisplay.innerHTML = `<strong style="color:var(--primary)">[ Newton-Raphson ]</strong><br>f(x) = x²/4 - 4 = 0<br>Step: ${numState.step} | x = ${numState.x.toFixed(4)}`;
+            }
+            else if (numState.type === 'lagrange') {
+                infoDisplay.innerHTML = `<strong style="color:var(--primary)">[ Lagrange Interpolation ]</strong><br>Fitting curve to ${numState.pts.length} data points.`;
+            }
+            else if (numState.type === 'simpson') {
+                infoDisplay.innerHTML = `<strong style="color:var(--primary)">[ Simpson's 1/3 Rule ]</strong><br>Area via parabolic segments.`;
+            }
+            else if (numState.type === 'rk4') {
+                let sigma = 10, rho = 28, beta = 8/3, dt = 0.01;
+                
+                for(let i=0; i<4; i++) { 
+                    let x = numState.lx, y = numState.ly, z = numState.lz;
+                    
+                    let k1x = sigma*(y-x), k1y = x*(rho-z)-y, k1z = x*y - beta*z;
+                    let k2x = sigma*((y+k1y*dt/2)-(x+k1x*dt/2)), k2y = (x+k1x*dt/2)*(rho-(z+k1z*dt/2))-(y+k1y*dt/2), k2z = (x+k1x*dt/2)*(y+k1y*dt/2) - beta*(z+k1z*dt/2);
+                    let k3x = sigma*((y+k2y*dt/2)-(x+k2x*dt/2)), k3y = (x+k2x*dt/2)*(rho-(z+k2z*dt/2))-(y+k2y*dt/2), k3z = (x+k2x*dt/2)*(y+k2y*dt/2) - beta*(z+k2z*dt/2);
+                    let k4x = sigma*((y+k3y*dt)-(x+k3x*dt)), k4y = (x+k3x*dt)*(rho-(z+k3z*dt))-(y+k3y*dt), k4z = (x+k3x*dt)*(y+k3y*dt) - beta*(z+k3z*dt);
+                    
+                    numState.lx += (dt/6)*(k1x + 2*k2x + 2*k3x + k4x);
+                    numState.ly += (dt/6)*(k1y + 2*k2y + 2*k3y + k4y);
+                    numState.lz += (dt/6)*(k1z + 2*k2z + 2*k3z + k4z);
+                    
+                    let idx = numState.step % numState.maxPts;
+                    numState.trail[idx*3] = numState.lx;
+                    numState.trail[idx*3+1] = numState.lz; 
+                    numState.trail[idx*3+2] = numState.ly; 
+                    numState.step++;
+                }
+                
+                numState.geom.attributes.position.needsUpdate = true;
+                let drawCount = Math.min(numState.step, numState.maxPts);
+                numState.geom.setDrawRange(0, drawCount);
+                numState.particle.position.set(numState.lx, numState.lz, numState.ly);
+                
+                infoDisplay.innerHTML = `<strong style="color:var(--primary)">[ RK4: Lorenz System ]</strong><br>Chaotic Attractor (3 ODEs)<br>Steps Computed: ${numState.step}`;
+            }
+            else if (numState.type === 'particle') {
+                let dt = 0.05;
+                numState.t += dt;
+                let t = numState.t;
+
+                // Phase 1: High energy Photon incoming
+                if (t < 2) {
+                    numState.photon.visible = true;
+                    numState.electron.visible = false;
+                    numState.positron.visible = false;
+                    let z = -15 + (t * 7.5); // Move from Z=-15 to origin
+                    numState.photon.position.set(0, 0, z);
+                    infoDisplay.innerHTML = `<strong style="color:var(--success)">[ Pair Production ]</strong><br>High-energy photon (gamma ray) approaching...`;
+                } 
+                // Phase 2: Photon splits into Electron and Positron in a Magnetic Field
+                else {
+                    numState.photon.visible = false;
+                    numState.electron.visible = true;
+                    numState.positron.visible = true;
+                    
+                    let pt = t - 2; // Time since decay point
+                    
+                    let w = 4; // Angular velocity due to Lorentz force
+                    let r = 2; // Radius of spiral
+                    let vy = 3; // Forward velocity in Y
+                    
+                    // Electron spirals left
+                    let ex = -r * (1 - Math.cos(w * pt));
+                    let ey = vy * pt;
+                    let ez = r * Math.sin(w * pt);
+                    numState.electron.position.set(ex, ey, ez);
+
+                    // Positron spirals right
+                    let px = r * (1 - Math.cos(w * pt));
+                    let py = vy * pt;
+                    let pz = -r * Math.sin(w * pt);
+                    numState.positron.position.set(px, py, pz);
+
+                    // Update trail drawing
+                    if (numState.step < numState.maxPts) {
+                        numState.eTrail[numState.step * 3] = ex;
+                        numState.eTrail[numState.step * 3 + 1] = ey;
+                        numState.eTrail[numState.step * 3 + 2] = ez;
+                        
+                        numState.pTrail[numState.step * 3] = px;
+                        numState.pTrail[numState.step * 3 + 1] = py;
+                        numState.pTrail[numState.step * 3 + 2] = pz;
+                        
+                        numState.step++;
+                        numState.eGeom.setDrawRange(0, numState.step);
+                        numState.eGeom.attributes.position.needsUpdate = true;
+                        numState.pGeom.setDrawRange(0, numState.step);
+                        numState.pGeom.attributes.position.needsUpdate = true;
+                    }
+
+                    infoDisplay.innerHTML = `<strong style="color:var(--success)">[ Pair Production ]</strong><br>Photon decays into Electron (-) & Positron (+).<br>Magnetic field forces them into opposite spirals!`;
+                    
+                    if (t > 8) { // Loop Reset
+                        numState.t = 0;
+                        numState.step = 0;
+                        numState.eGeom.setDrawRange(0, 0);
+                        numState.pGeom.setDrawRange(0, 0);
+                    }
+                }
+            }
+            else if (numState.type === 'orbitals') {
+                numState.t += 0.05;
+
+                // Fill a new electron periodically
+                if (numState.t > 0.6 && numState.currentDefIdx < numState.orbitalDefs.length) {
+                    numState.t = 0;
+                    
+                    let def = numState.orbitalDefs[numState.currentDefIdx];
+                    
+                    // Draw the orbital shell geometry when the first electron of that shell enters
+                    if (numState.electronsFilledInCurrent === 0) {
+                        numState.activeOrbitals.push(...def.draw(numGroup, def.r, def.color));
+                    }
+
+                    // Create electron particle
+                    let eMesh = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), new THREE.MeshBasicMaterial({color: 0xffffff}));
+                    numGroup.add(eMesh);
+                    
+                    numState.electrons.push({
+                        mesh: eMesh,
+                        orbType: def.name.includes('s') ? 's' : (def.name.includes('p') ? 'p' : 'd'),
+                        radius: def.r,
+                        axis: Math.floor(Math.random() * 3), // For sorting into Px, Py, Pz
+                        angle1: Math.random() * Math.PI * 2,
+                        angle2: Math.random() * Math.PI * 2,
+                        s1: (Math.random() * 0.05 + 0.02) * (Math.random() < 0.5 ? 1 : -1),
+                        s2: (Math.random() * 0.05 + 0.02) * (Math.random() < 0.5 ? 1 : -1),
+                    });
+
+                    numState.electronsFilledInCurrent++;
+                    numState.totalElectrons++;
+
+                    // Move to next orbital once current is full
+                    if (numState.electronsFilledInCurrent >= def.cap) {
+                        numState.currentDefIdx++;
+                        numState.electronsFilledInCurrent = 0;
+                    }
+                }
+
+                // Animate electrons inside their respective probability clouds
+                numState.electrons.forEach((e) => {
+                    e.angle1 += e.s1;
+                    e.angle2 += e.s2;
+                    let r = e.radius;
+
+                    if (e.orbType === 's') {
+                        // Spherical cloud movement
+                        e.mesh.position.set(r * Math.sin(e.angle1) * Math.cos(e.angle2), r * Math.sin(e.angle1) * Math.sin(e.angle2), r * Math.cos(e.angle1));
+                    } else if (e.orbType === 'p') {
+                        // Dumbbell cloud movement using parametric absolute cosine
+                        let r_lobe = r * Math.abs(Math.cos(e.angle1));
+                        let x = r_lobe * Math.cos(e.angle1);
+                        let y = r_lobe * Math.sin(e.angle1) * Math.cos(e.angle2);
+                        let z = r_lobe * Math.sin(e.angle1) * Math.sin(e.angle2);
+                        
+                        if (e.axis === 0) e.mesh.position.set(x, y, z); // Px
+                        else if (e.axis === 1) e.mesh.position.set(y, x, z); // Py
+                        else e.mesh.position.set(y, z, x); // Pz
+                    } else {
+                        // Complex clover movement for d orbitals
+                        let r_lobe = r * Math.abs(Math.sin(2 * e.angle1));
+                        e.mesh.position.set(r_lobe * Math.sin(e.angle1) * Math.cos(e.angle2), r_lobe * Math.sin(e.angle1) * Math.sin(e.angle2), r_lobe * Math.cos(e.angle1));
+                    }
+                });
+
+                // Gently pulsate orbital shells for a "Quantum" feel
+                numState.activeOrbitals.forEach((m, idx) => {
+                    m.scale.setScalar(1 + 0.02 * Math.sin(Date.now() * 0.003 + idx));
+                });
+
+                // Generate live electronic configuration text (e.g., 1s² 2s² 2p⁶)
+                let config = "";
+                for(let i=0; i < numState.currentDefIdx; i++) {
+                    config += `${numState.orbitalDefs[i].name}<sup>${numState.orbitalDefs[i].cap}</sup> `;
+                }
+                if (numState.currentDefIdx < numState.orbitalDefs.length && numState.electronsFilledInCurrent > 0) {
+                    config += `<span style="color:var(--accent)">${numState.orbitalDefs[numState.currentDefIdx].name}<sup>${numState.electronsFilledInCurrent}</sup></span>`;
+                }
+
+                infoDisplay.innerHTML = `<strong style="color:var(--primary)">[ Quantum Orbitals (Aufbau) ]</strong><br>Electron Configuration: ${config || "Atom Empty"}<br>Total Electrons: ${numState.totalElectrons}`;
+            }
+        }
+
+        // ==========================================
+        // RENDERING LOOP
+        // ==========================================
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update(); 
+
+            if (!isPaused) {
+                if (currentMode === "numerical") {
+                    updateNumericalAnimations();
+                }
+                else if (errorMessage) {
+                    infoDisplay.innerHTML = `<span style="color:var(--danger); font-weight:bold;">⚠️ Error: ${errorMessage}</span>`;
+                } else if (compiledMath) {
+                    try {
+                        if (currentMode === "surface") {
+                            const positions = surfaceGeom.attributes.position;
+                            for (let i = 0; i < positions.count; i++) {
+                                let x = positions.getX(i);
+                                let z = positions.getZ(i);
+                                let mathY = 0;
+                                
+                                let result = compiledMath.evaluate({ x: x, z: z, y: 0, t: time, theta: time, omega: time, lambda: x, i: math.complex(0, 1) });
+                                if (typeof result === 'number' && !isNaN(result) && isFinite(result)) {
+                                    mathY = result;
+                                }
+                                
+                                mathY = Math.max(-20, Math.min(20, mathY));
+                                positions.setY(i, mathY);
+                            }
+                            positions.needsUpdate = true;
+                            surfaceGeom.computeVertexNormals(); 
+                            
+                            infoDisplay.innerHTML = `
+                                <div style="color:var(--secondary); font-weight:bold; margin-bottom:5px;">${currentEquation}</div>
+                                <div style="font-size:12px; color:#94a3b8;">[ 3D Surface Mode ]</div>
+                                Time (t): ${time.toFixed(2)}s<br>
+                                Spatial Axes: X (Red), Z (Blue) -> Height Y (Green)
+                            `;
+
+                        } else if (currentMode === "complex") {
+                            let result = compiledMath.evaluate({ x: 0, z: 0, y: 0, t: time, theta: time, omega: time, lambda: 0, i: math.complex(0, 1) });
+                            
+                            let scaleMultiplier = 3; 
+                            let re = result.re * scaleMultiplier;
+                            let im = result.im * scaleMultiplier;
+
+                            complexHistory.unshift({ re: re, im: im });
+                            if (complexHistory.length > maxTrailPoints) complexHistory.pop();
+
+                            const spPos = spiralGeom.attributes.position;
+                            const cosPos = cosProjGeom.attributes.position;
+                            const sinPos = sinProjGeom.attributes.position;
+
+                            for (let i = 0; i < complexHistory.length; i++) {
+                                let p = complexHistory[i];
+                                let zPos = -i * 0.1; 
+
+                                spPos.setXYZ(i, p.re, p.im, zPos);
+                                cosPos.setXYZ(i, p.re, -5, zPos); 
+                                sinPos.setXYZ(i, -5, p.im, zPos); 
+                            }
+                            
+                            spiralGeom.setDrawRange(0, complexHistory.length);
+                            cosProjGeom.setDrawRange(0, complexHistory.length);
+                            sinProjGeom.setDrawRange(0, complexHistory.length);
+
+                            spPos.needsUpdate = true; cosPos.needsUpdate = true; sinPos.needsUpdate = true;
+
+                            pointMesh.position.set(re, im, 0);
+
+                            const rPos = radiusGeom.attributes.position;
+                            rPos.setXYZ(0, 0, 0, 0); 
+                            rPos.setXYZ(1, re, im, 0); 
+                            rPos.needsUpdate = true;
+
+                            const pPos = projLinesGeom.attributes.position;
+                            pPos.setXYZ(0, re, im, 0); pPos.setXYZ(1, re, -5, 0); 
+                            pPos.setXYZ(2, re, im, 0); pPos.setXYZ(3, -5, im, 0); 
+                            pPos.needsUpdate = true;
+                            projLines.computeLineDistances();
+
+                            infoDisplay.innerHTML = `
+                                <div style="color:var(--secondary); font-weight:bold; margin-bottom:5px;">${currentEquation}</div>
+                                <div style="font-size:12px; color:#94a3b8;">[ 3D Complex Spiral Mode ]</div>
+                                Time (Z-Axis): ${time.toFixed(2)}s<br>
+                                <span style="color:#ef4444;">Real (X-Axis Floor Shadow): ${(result.re).toFixed(2)}</span><br>
+                                <span style="color:#22c55e;">Imag (Y-Axis Wall Shadow): ${(result.im).toFixed(2)}</span>
+                            `;
+                        }
+                    } catch (e) {
+                        // Silence errors
+                    }
+                }
+                time += 0.03; 
+            }
+            
+            renderer.render(scene, camera);
+        }
+
+        // ==========================================
+        // UI & KEYBOARD LOGIC
+        // ==========================================
+        
+        inputField.addEventListener('focus', () => keyboard.classList.add('active'));
+
+        document.querySelectorAll('.key').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const val = e.target.innerText;
+                if(val === 'Clear') {
+                    inputField.value = '';
+                } else if (val === '🚀 Simulate 3D') {
+                    keyboard.classList.remove('active');
+                    updateEquation(inputField.value);
+                } else if (val.includes('αβγ') || val.includes('abc')) {
+                    // Switch logic below
+                } else {
+                    inputField.value += val;
+                }
+            });
+        });
+
+        document.getElementById('btn-to-greek').addEventListener('click', () => {
+            document.getElementById('kb-main-math').style.display = 'none';
+            document.getElementById('kb-greek-math').style.display = 'grid';
+        });
+        document.getElementById('btn-to-main').addEventListener('click', () => {
+            document.getElementById('kb-greek-math').style.display = 'none';
+            document.getElementById('kb-main-math').style.display = 'grid';
+        });
+        document.addEventListener('click', (e) => {
+            if (!keyboard.contains(e.target) && e.target !== inputField) {
+                keyboard.classList.remove('active');
+            }
+        });
+
+        document.getElementById('demo-select').addEventListener('change', (e) => {
+            let val = e.target.value;
+            if(val.startsWith('num:')) {
+                inputField.value = "Numerical / Physics Simulation";
+                updateEquation(val);
+            } else {
+                inputField.value = val;
+                updateEquation(val);
+            }
+            
+            if(val.includes('i')) {
+                camera.position.set(10, 8, 12); 
+                controls.target.set(0,0,0);
+            } else if (!val.startsWith('num:')) {
+                camera.position.set(15, 15, 15); 
+                controls.target.set(0,0,0);
+            }
+        });
+
+        function togglePause() { 
+            isPaused = !isPaused; 
+            const btn = document.getElementById('play-pause-btn');
+            btn.innerText = isPaused ? "Chalayein (Play)" : "Rokein (Pause)";
+            btn.style.background = isPaused ? "var(--success)" : "#facc15";
+        }
+        
+        function resetTime() { 
+            time = 0; 
+            camera.position.set(10, 10, 15); 
+            controls.target.set(0,0,0);
+            if(isPaused) togglePause();
+        }
+
+        // Start App
+        animate();
+    </script>
+</body>
+</html>
